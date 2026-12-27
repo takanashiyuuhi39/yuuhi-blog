@@ -1,5 +1,6 @@
+import { workOrder } from "./work-order";
 import { db } from "./db";
-import { posts, type Post } from "./posts";
+import { publishedRows } from "./posts";
 import { momentText } from "./moment-text";
 import { albumPath } from "./album-path";
 import { shelfRows, shelfSyncReady } from "./shelf-repository";
@@ -51,7 +52,7 @@ function stripMarkdown(md: string) {
 }
 
 async function searchPosts(queryLower: string): Promise<SearchResultItem[]> {
-  const list = await posts().catch(() => [] as Post[]);
+  const list = await publishedRows();
   const matched: SearchResultItem[] = [];
   for (const p of list) {
     const plainContent = stripMarkdown(p.content);
@@ -238,7 +239,7 @@ async function searchAlbums(
 
 async function searchWorks(queryLower: string): Promise<SearchResultItem[]> {
   const rows = await db.work.findMany({
-    orderBy: { createdAt: "desc" },
+    orderBy: workOrder,
     take: 60,
     select: {
       id: true,

@@ -1,9 +1,10 @@
 import { Title } from "@/components/cards";
-import { posts, type Post } from "@/lib/posts";
+import { postIndex } from "@/lib/posts";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import "./archive.css";
 
+export const dynamic = "force-dynamic";
 export const metadata = { title: "文章归档" };
 type Filters = { tag?: string; category?: string };
 function url({ tag, category }: Filters) {
@@ -44,7 +45,7 @@ export default async function Archive({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const [list, query] = await Promise.all([posts(), searchParams]);
+  const [list, query] = await Promise.all([postIndex(), searchParams]);
   const single = (v: string | string[] | undefined) =>
     Array.isArray(v) ? v[0] : v;
   const filters = { tag: single(query.tag), category: single(query.category) };
@@ -53,7 +54,7 @@ export default async function Archive({
   const categories = [
     ...new Set(list.flatMap((p) => (p.category ? [p.category] : []))),
   ];
-  const years = new Map<string, Post[]>();
+  const years = new Map<string, typeof list>();
   for (const p of list) {
     if ((tag && !p.tags.includes(tag)) || (category && category !== p.category))
       continue;

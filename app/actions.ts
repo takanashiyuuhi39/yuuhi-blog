@@ -1,4 +1,5 @@
 "use server";
+import { moveWork } from "@/lib/work-order";
 import { db } from "@/lib/db";
 import { login, hasAccess } from "@/lib/auth";
 import { cookies } from "next/headers";
@@ -123,6 +124,15 @@ export async function manage(form: FormData): Promise<Result> {
             .cover,
         );
         break;
+      case "moveWork": {
+        const direction = z.enum(["up", "down"]).parse(data.direction);
+        const moved = await db.$transaction(
+          (tx) => moveWork(tx, id, direction),
+          { isolationLevel: "Serializable" },
+        );
+        if (!moved) return { error: "项目位置已变化，请刷新后重试。" };
+        break;
+      }
       case "removeWork":
         removed.push((await db.work.delete({ where: { id } })).preview);
         break;
@@ -132,6 +142,7 @@ export async function manage(form: FormData): Promise<Result> {
             title: required(100),
             summary: required(500),
             stack: required(160),
+            sortOrder: z.coerce.number().int().min(-2147483648).max(2147483647),
             url: z.url({ protocol: /^https?$/ }),
             github: z.url({ protocol: /^https?$/ }),
           })
@@ -358,7 +369,12 @@ export async function manage(form: FormData): Promise<Result> {
     return { error: "保存失败，请刷新后重试。" };
   }
   const cleaned = await discard(removed.filter(Boolean));
-  revalidatePath("/", "layout");
+  if (["work", "moveWork", "removeWork"].includes(String(data.op))) {
+    revalidatePath("/works");
+    revalidatePath("/admin");
+    revalidatePath("/");
+    revalidatePath("/works/[id]", "page");
+  } else revalidatePath("/", "layout");
   if (!cleaned)
     return {
       error:

@@ -1,7 +1,7 @@
 import { albumPath } from "@/lib/album-path";
 import type { MetadataRoute } from "next";
 import { db } from "@/lib/db";
-import { posts } from "@/lib/posts";
+import { postIndex } from "@/lib/posts";
 import { shelfRows } from "@/lib/shelf-repository";
 import { siteUrl } from "@/lib/site-url";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const list = await posts();
+  const list = await postIndex();
   const latestPostDate = list.length
     ? new Date(list[0].updated ?? list[0].date)
     : undefined;

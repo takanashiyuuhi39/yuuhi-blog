@@ -7,6 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "db:deploy": "prisma migrate deploy",
+    "db:import-posts": "tsx scripts/import-posts.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:init-config": "tsx prisma/init-site-config.ts",
     "typecheck": "tsc --noEmit"

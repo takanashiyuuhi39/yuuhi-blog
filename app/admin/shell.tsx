@@ -22,6 +22,7 @@ import {
   ArrowUpRight,
   LogOut,
   Feather,
+  FileText,
   Link2,
   Music2,
   MessagesSquare,
@@ -37,6 +38,7 @@ import { logout } from "@/app/actions";
 
 export const sections = {
   moment: "动态",
+  post: "文章",
   album: "相册",
   shelf: "阅览",
   work: "项目",
@@ -50,6 +52,7 @@ export type Section = keyof typeof sections;
 const labels = { ...sections, code: "访客暗号", settings: "外观与设置" };
 const icons = {
   moment: Feather,
+  post: FileText,
   album: Images,
   shelf: Library,
   work: Folder,
@@ -61,7 +64,10 @@ const icons = {
   settings: SlidersHorizontal,
 };
 const groups = [
-  { title: "内容管理", items: ["moment", "album", "shelf", "work", "friends"] },
+  {
+    title: "内容管理",
+    items: ["moment", "post", "album", "shelf", "work", "friends"],
+  },
   {
     title: "站点配置",
     items: ["now", "settings", "music", "interaction", "code"],

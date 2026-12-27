@@ -1,4 +1,4 @@
-import { posts } from "@/lib/posts";
+import { postIndex } from "@/lib/posts";
 import { getSiteConfig } from "@/lib/read-config";
 import { siteUrl } from "@/lib/site-url";
 import { plainQuote } from "@/components/introduction";
@@ -22,7 +22,7 @@ function toRssDate(date: string) {
 }
 
 export async function GET() {
-  const [list, { config }] = await Promise.all([posts(), getSiteConfig()]);
+  const [list, { config }] = await Promise.all([postIndex(), getSiteConfig()]);
   const base = siteUrl();
   const title = config.profile.name;
   const description = plainQuote(config.profile.quote) || title;
@@ -77,7 +77,7 @@ export async function GET() {
   return new Response(xml, {
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+      "Cache-Control": "no-store",
     },
   });
 }

@@ -1,7 +1,10 @@
 "use client";
 import { useState, useTransition, useEffect } from "react";
+import PostEditor, { type ArticleRow } from "./post-editor";
 import type { Moment, Shelf, Settings, Work } from "@prisma/client";
 import {
+  ArrowUp,
+  ArrowDown,
   Trash2,
   PenLine,
   Plus,
@@ -51,6 +54,7 @@ type Props = {
   playtimeReady: boolean;
   settings: Settings;
   works: Work[];
+  articles: ArticleRow[];
   time: number;
 };
 type Row = Moment | Shelf | Work;
@@ -386,6 +390,18 @@ function WorkFields({ w }: { w?: Work }) {
         项目名称
         <input name="title" required maxLength={100} defaultValue={w?.title} />
       </label>
+      <label>
+        排序值（越小越靠前）
+        <input
+          name="sortOrder"
+          type="number"
+          required
+          step="1"
+          min="-2147483648"
+          max="2147483647"
+          defaultValue={w?.sortOrder ?? 0}
+        />
+      </label>
       <Images existing={w ? [w.preview] : []} />
       <label>
         简介
@@ -450,7 +466,9 @@ export default function Dashboard(props: Props) {
     <div className="admin">
       {visited.map((tab) => (
         <div className="studio-panel" key={tab} hidden={active !== tab}>
-          {tab === "friends" ? (
+          {tab === "post" ? (
+            <PostEditor articles={props.articles} />
+          ) : tab === "friends" ? (
             <FriendPanel {...props.friendData} />
           ) : tab === "music" ? (
             <MusicPanel initial={props.features.music} />
@@ -476,7 +494,9 @@ function Panel({
   settings,
   works,
   time,
-}: Props & { tab: Exclude<Section, "friends" | "music" | "interaction"> }) {
+}: Props & {
+  tab: Exclude<Section, "post" | "friends" | "music" | "interaction">;
+}) {
   const router = useRouter();
   const ask = useConfirmation();
   const [dirty, setDirty] = useState(false);
@@ -623,6 +643,10 @@ function Panel({
         const state = await manage(form);
         if (state.error) {
           setError(state.error);
+          return;
+        }
+        if (form.get("op") === "moveWork") {
+          setMessage("项目顺序已更新。");
           return;
         }
         if (form.get("op") === "lockShelf") {
@@ -881,7 +905,7 @@ function Panel({
           {!rows.length && tab === "shelf" && (
             <p className="compact-empty">当前筛选下没有阅览记录。</p>
           )}
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <div className="card record" key={row.id}>
               <div className="min-w-0 grow">
                 <p>
@@ -903,9 +927,37 @@ function Panel({
                     row.embedId && (
                       <span className="admin-badge audio">试听</span>
                     )}
+                  {"preview" in row && <small>排序 {row.sortOrder}</small>}
                   <small>{description(row, time)}</small>
                 </div>
               </div>
+              {tab === "work" &&
+                (["up", "down"] as const).map((direction) => {
+                  const up = direction === "up";
+                  const label = up ? "上移" : "下移";
+                  return (
+                    <button
+                      key={direction}
+                      className="icon flag-toggle"
+                      disabled={
+                        pending ||
+                        open ||
+                        (up ? index === 0 : index === rows.length - 1)
+                      }
+                      title={label}
+                      aria-label={label}
+                      onClick={() => {
+                        const form = new FormData();
+                        form.set("op", "moveWork");
+                        form.set("id", row.id);
+                        form.set("direction", direction);
+                        submit(form);
+                      }}
+                    >
+                      {up ? <ArrowUp size={17} /> : <ArrowDown size={17} />}
+                    </button>
+                  );
+                })}
               {"category" in row && (
                 <>
                   <button

@@ -63,7 +63,6 @@ const config: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
-    "/*": ["./content/posts/*.mdx"],
     // Next's Windows trace finds the Sharp binding but misses its libvips DLLs.
     "/api/admin/upload-asset": ["./node_modules/@img/sharp-win32-*/lib/*.dll"],
   },

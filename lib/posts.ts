@@ -1,30 +1,47 @@
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
-import matter from "gray-matter";
-import { z } from "zod";
+import type { Post as Row } from "@prisma/client";
 import { createProcessor } from "@mdx-js/mdx";
+import type { Processor } from "unified";
 import { visit } from "unist-util-visit";
-
-const directory = path.join(process.cwd(), "content", "posts");
-const date = z.coerce
-  .date()
-  .transform((value) => value.toISOString().slice(0, 10));
-const schema = z.object({
-  title: z.string(),
-  date,
-  updated: date.optional(),
-  category: z.string().trim().optional(),
-  tags: z.array(z.string()),
-  summary: z.string(),
-  draft: z.boolean().optional(),
-});
+import { db } from "./db";
 
 const parser = createProcessor();
+const markdown = createProcessor({ format: "md" });
+
+// Parse as data only. Plain Markdown can contain unmatched braces or angle brackets.
+function parseArticle(content: string) {
+  try {
+    return parser.parse(content);
+  } catch {
+    return markdown.parse(content);
+  }
+}
+
+// react-markdown converts this tree to HTML elements without compiling database
+// content to JavaScript. Only the three built-in notices get custom markup.
+export function articleParser(this: Processor) {
+  this.parser = (content) => {
+    const tree = parseArticle(content);
+    visit(tree, (node) => {
+      if (
+        node.type !== "mdxJsxFlowElement" &&
+        node.type !== "mdxJsxTextElement"
+      )
+        return;
+      if (!node.name || !["Note", "Tip", "Warning"].includes(node.name)) return;
+      node.data = {
+        hName: node.type === "mdxJsxFlowElement" ? "aside" : "span",
+        hProperties: { dataNotice: node.name },
+      };
+    });
+    return tree;
+  };
+}
+
 export function readingStats(content: string) {
   let characters = 0,
     words = 0;
   // Count prose only. Ignore code, MDX expressions, URLs and formatting.
-  visit(parser.parse(content), "text", (node) => {
+  visit(parseArticle(content), "text", (node) => {
     const text = node.value.replace(/^\[!(NOTE|TIP|WARNING)\]/i, "");
     const eastAsian =
       /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
@@ -40,25 +57,38 @@ export function readingStats(content: string) {
   };
 }
 
-export async function posts() {
-  const files = (await readdir(directory)).filter((n) => n.endsWith(".mdx"));
-  const list = await Promise.all(
-    files.map(async (name) => {
-      const { data, content } = matter(
-        await readFile(path.join(directory, name), "utf8"),
-      );
-      return {
-        ...schema.parse(data),
-        slug: name.slice(0, -4),
-        content,
-        ...readingStats(content),
-      };
-    }),
-  );
-  return list
-    .filter((post) => !post.draft)
-    .sort(
-      (a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug),
-    );
+export const postOrder = [{ date: "desc" }, { slug: "asc" }] as const;
+function toPost(row: Row) {
+  return {
+    ...row,
+    updated: row.updated ?? undefined,
+    ...readingStats(row.content),
+  };
 }
-export type Post = Awaited<ReturnType<typeof posts>>[number];
+export type Post = ReturnType<typeof toPost>;
+
+const published = { where: { draft: false }, orderBy: [...postOrder] };
+
+export function postIndex() {
+  return db.post.findMany({ ...published, omit: { content: true } });
+}
+
+export function publishedRows() {
+  return db.post.findMany(published);
+}
+
+export async function posts() {
+  return (await publishedRows()).map(toPost);
+}
+
+export async function getPostBySlug(slug: string) {
+  const row = await db.post.findUnique({ where: { slug, draft: false } });
+  return row ? toPost(row) : null;
+}
+
+export function postNavigation() {
+  return db.post.findMany({
+    ...published,
+    select: { slug: true, title: true },
+  });
+}

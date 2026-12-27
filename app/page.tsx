@@ -1,3 +1,4 @@
+import { workOrder } from "@/lib/work-order";
 import { db } from "@/lib/db";
 import { shelfRows, shelfVisibleCount } from "@/lib/shelf-repository";
 import { visible } from "@/lib/auth";
@@ -12,6 +13,8 @@ import { Introduction, plainQuote } from "@/components/introduction";
 import { WorkCard, ShelfCard } from "@/components/cards";
 import Link from "next/link";
 import { ArrowRight, Globe, Rss } from "lucide-react";
+
+export const dynamic = "force-dynamic";
 
 function stamp(date: Date) {
   return (
@@ -187,7 +190,7 @@ export default async function Home() {
       return picked;
     })().catch(() => []),
     db.work
-      .findMany({ orderBy: { createdAt: "desc" }, take: 2 })
+      .findMany({ orderBy: workOrder, take: 2 })
       .catch(() => []),
   ]);
 

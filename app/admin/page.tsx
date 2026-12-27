@@ -1,3 +1,5 @@
+import { workOrder } from "@/lib/work-order";
+import { postOrder } from "@/lib/posts";
 import { hasAccess } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { AdminLogin } from "./admin-login";
@@ -18,6 +20,7 @@ export default async function Admin() {
     shelf,
     settings,
     works,
+    articles,
     albums,
     syncConfig,
     steamConfig,
@@ -29,7 +32,18 @@ export default async function Admin() {
     db.moment.findMany({ orderBy: { publishAt: "desc" } }),
     shelfRows({ orderBy: { updatedAt: "desc" } }),
     db.settings.findUniqueOrThrow({ where: { id: 1 } }),
-    db.work.findMany({ orderBy: { createdAt: "desc" } }),
+    db.work.findMany({ orderBy: workOrder }),
+    db.post.findMany({
+      orderBy: [...postOrder],
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        date: true,
+        draft: true,
+        updatedAt: true,
+      },
+    }),
     db.album.findMany({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       include: {
@@ -58,6 +72,7 @@ export default async function Admin() {
       playtimeReady={playtimeReady}
       settings={settings}
       works={works}
+      articles={articles}
       time={Date.now()}
     />
   );

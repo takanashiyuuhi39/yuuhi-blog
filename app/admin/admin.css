@@ -797,3 +797,27 @@ html:has(.studio-drawer[open],.studio-confirm[open]) {
     font-size: 16px;
   }
 }
+
+.studio .post-editor .post-content {
+  min-height: 24rem;
+  resize: vertical;
+  font: 16px/1.8 "JetBrains Mono", monospace;
+  tab-size: 2;
+}
+.studio .post-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+}
+.studio .post-record small {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .studio .post-record {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .studio .post-record > div {
+    flex-basis: 100%;
+  }
+}

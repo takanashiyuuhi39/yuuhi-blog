@@ -109,6 +109,23 @@ model Shelf {
   @@unique([source, externalId])
 }
 
+model Post {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  summary   String
+  content   String
+  category  String   @default("")
+  tags      String[] @default([])
+  date      String
+  updated   String?
+  draft     Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([draft, date(sort: Desc)])
+}
+
 model Work {
   id        String   @id @default(cuid())
   title     String
@@ -117,7 +134,10 @@ model Work {
   stack     String[]
   url       String
   github    String
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([sortOrder, createdAt(sort: Desc)])
 }
 
 model LoginLimit {

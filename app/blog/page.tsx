@@ -4,6 +4,7 @@ import { posts } from "@/lib/posts";
 import { getSiteConfig } from "@/lib/read-config";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
+export const dynamic = "force-dynamic";
 export const metadata = { title: "文章" };
 export default async function Blog() {
   const [

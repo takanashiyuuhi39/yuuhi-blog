@@ -25,10 +25,29 @@ npx prisma generate
 npm run db:deploy
 npm run db:seed
 npm run db:init-config
+npm run db:import-posts
 npm run dev
 ```
 
-打开 [首页](http://127.0.0.1:3000) 或 [后台](http://127.0.0.1:3000/admin)。示例脚本会更新站点资料、写入内容并清理部分旧示例作品，仅建议在新库运行。可在 `lib/site.ts` 和 `content/posts/` 修改默认资料与文章。类型检查运行 `npm run typecheck`。构建时 `next/font` 需要能获取 Google Fonts 字体。
+打开 [首页](http://127.0.0.1:3000) 或 [后台](http://127.0.0.1:3000/admin)。示例脚本会更新站点资料、写入内容并清理部分旧示例作品，仅建议在新库运行。可在 `lib/site.ts` 修改默认资料，文章由后台管理。类型检查运行 `npm run typecheck`。构建时 `next/font` 需要能获取 Google Fonts 字体。
+
+## 文章后台管理与项目排序
+
+在 `/admin` 的「文章」中可新建、编辑、发布、撤回或删除文章。新文章默认保存为草稿，仅后台可见。公开页面在下一次请求时读取最新内容，无需重新构建。发布日期按 `YYYY-MM-DD` 排序，不用于定时发布。正文支持 Markdown 和 Note、Tip、Warning 提示框，不执行 JavaScript。
+
+在「项目」中填写排序值，数字越小越靠前。同值时新建的项目在前。点击「上移」或「下移」会按新顺序从 0 开始连续编号。
+
+### 从文件版升级
+
+确认目标数据库后，在项目根目录依次执行以下命令，再部署新版应用。已有数据库无需重新运行示例数据脚本。
+
+```sh
+npx prisma generate
+npm run db:deploy
+npm run db:import-posts
+```
+
+导入脚本以 `content/posts/*.mdx` 的文件名作为 slug，保留源文件并跳过数据库中已有的同名文章。删除文章或修改 slug 后重新导入，会再次创建原 slug 对应的文章。
 
 ## 存储与部署
 
