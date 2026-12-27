@@ -1,0 +1,161 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Visibility {
+  PUBLIC
+  FRIENDS
+  PRIVATE
+}
+
+enum Category {
+  ANIME
+  NOVEL
+  MOVIE
+  MUSIC
+  GAME
+}
+
+enum Progress {
+  ACTIVE
+  DONE
+  WISH
+}
+
+model Settings {
+  id         Int      @id @default(1)
+  nickname   String   @default("夕日")
+  bio        String   @default("")
+  now        String
+  nowUpdated DateTime @default(now()) @db.Timestamptz(3)
+  passcode   String
+}
+
+model SiteConfig {
+  id          String   @id @default("default")
+  profile     Json
+  about       Json
+  theme       Json
+  homeModules Json
+  reading     Json?
+  revision    Int      @default(1)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model FriendLink {
+  id          String   @id @default(cuid())
+  name        String
+  url         String
+  avatarUrl   String   @default("")
+  description String   @default("")
+  group       String   @default("")
+  sortOrder   Int      @default(0)
+  isVisible   Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([isVisible, sortOrder])
+}
+
+model Moment {
+  id         String     @id @default(cuid())
+  body       String
+  images     String[]   @default([])
+  mood       String     @default("")
+  place      String     @default("")
+  tags       String[]   @default([])
+  visibility Visibility @default(PUBLIC)
+  publishAt  DateTime   @default(now()) @db.Timestamptz(3)
+  expireAt   DateTime?  @db.Timestamptz(3)
+
+  @@index([visibility, publishAt(sort: Desc)])
+}
+
+model Shelf {
+  id              String    @id @default(cuid())
+  title           String
+  cover           String
+  category        Category
+  progress        Progress
+  status          String?
+  progressCurrent Int?
+  progressTotal   Int?
+  progressUnit    String?
+  year            Int?
+  creator         String?
+  meta            String?
+  completedAt     DateTime? @db.Date
+  rating          Int
+  review          String
+  source          String    @default("manual")
+  externalId      String?
+  externalUrl     String?
+  syncedAt        DateTime? @db.Timestamptz(3)
+  syncLocked      Boolean   @default(false)
+  isVisible       Boolean   @default(true)
+  isFeatured      Boolean   @default(false)
+  embedProvider   String?
+  embedId         String?
+  playtimeMinutes Int?
+  lastPlayedAt    DateTime? @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([source, externalId])
+}
+
+model Work {
+  id        String   @id @default(cuid())
+  title     String
+  summary   String
+  preview   String
+  stack     String[]
+  url       String
+  github    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+model LoginLimit {
+  key      String   @id
+  attempts Int      @default(1)
+  until    DateTime @db.Timestamptz(3)
+}
+
+model Album {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  description String?
+  coverUrl    String?
+  category    String?
+  location    String?
+  takenAt     String?
+  visibility  Visibility @default(PUBLIC)
+  sortOrder   Int        @default(0)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+  photos      Photo[]
+
+  @@index([visibility, sortOrder])
+}
+
+model Photo {
+  id        String   @id @default(cuid())
+  albumId   String
+  album     Album    @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  url       String
+  thumbUrl  String
+  width     Int?
+  height    Int?
+  caption   String?
+  shotInfo  String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([albumId, sortOrder])
+}

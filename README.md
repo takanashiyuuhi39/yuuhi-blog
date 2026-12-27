@@ -1,0 +1,60 @@
+# 夕日 · Yuuhi
+
+个人站点模板，包含 MDX 博客、动态、作品集、相册、阅览记录和管理后台。基于 Next.js 16 App Router、React 19、TypeScript 和 Prisma 6，支持本地 PostgreSQL 或 Neon PostgreSQL。可选用 GCS 双桶、Twikoo 评论和 Cloud Run 容器部署。
+
+## 本地启动
+
+准备 Node.js 24、npm 和一个空的 PostgreSQL 数据库。先安装依赖，再把 [.env.example](.env.example) 复制为 `.env`。
+
+```sh
+npm ci
+```
+
+填写下列变量。不要将真实配置或凭据提交到仓库。
+
+| 变量 | 用途 |
+| --- | --- |
+| `DATABASE_URL` | 本地 PostgreSQL 连接串或 Neon 提供的连接串 |
+| `ADMIN_PASSWORD` | 管理员登录密码 |
+| `SESSION_SECRET` | 独立的随机会话密钥，至少 32 个字符 |
+| `FRIENDS_PASSCODE` | 首次写入示例数据时设置的好友口令 |
+| `SITE_URL` | 可选，默认 `http://127.0.0.1:3000`。正式部署时填写公开网址。若已设置 `NEXT_PUBLIC_SITE_URL`，后者优先 |
+
+```sh
+npx prisma generate
+npm run db:deploy
+npm run db:seed
+npm run db:init-config
+npm run dev
+```
+
+打开 [首页](http://127.0.0.1:3000) 或 [后台](http://127.0.0.1:3000/admin)。示例脚本会更新站点资料、写入内容并清理部分旧示例作品，仅建议在新库运行。可在 `lib/site.ts` 和 `content/posts/` 修改默认资料与文章。类型检查运行 `npm run typecheck`。构建时 `next/font` 需要能获取 Google Fonts 字体。
+
+## 存储与部署
+
+本地开发可将存储配置留空，上传文件保存在 `uploads/`。在 Cloud Run 上使用两个不同的桶，并通过运行服务账号的应用默认凭据（ADC）访问。仅本地有需要时将 `GOOGLE_APPLICATION_CREDENTIALS` 指向仓库外的凭据文件。
+
+- `GCS_BUCKET_NAME` 为图片桶，兼容旧变量 `GCS_BUCKET`。公开图片通过对象网址访问。受限图片上传前用 AES-256-GCM 加密，`MEDIA_ENCRYPTION_KEY` 需为 64 位十六进制字符串。请妥善备份，丢失后无法解密旧图。
+- `GCS_AUDIO_BUCKET_NAME` 为私有音频桶，关闭匿名读取。音频由应用通过 `/media/` 提供。生产环境缺少该桶时音频上传会失败。
+
+`Dockerfile` 生成 standalone 镜像，默认监听 8080。部署前对目标库运行迁移，运行时注入数据库和密钥配置。不要把密钥写入构建参数。阅览同步可按需配置 Bangumi、Steam、TMDB 和定时任务，见[同步说明](docs/shelf-sync.md)。
+
+## 评论与 CSP
+
+评论默认关闭。在后台启用 Twikoo 并填写环境 ID 或服务地址。如需在 CSP 中声明评论服务，构建前设置 `TWIKOO_ORIGIN=https://comments.example.org`，使用自己的 HTTPS 源，可含端口，不含路径、查询参数、片段或用户信息。Docker 构建时传入 `--build-arg TWIKOO_ORIGIN=https://comments.example.org`。修改后重新构建。
+
+未设置或格式无效时，`connect-src` 仅列出 `'self'`。`Content-Security-Policy-Report-Only` 仅报告违规，不拦截请求。它不会替你配置 Twikoo 服务。
+
+## 可选看板娘
+
+默认关闭。也可以在后台选择静态模式并上传立绘，无需 Live2D。
+
+启用动态模式前，请自行取得模型、官方 Cubism Core 和兼容组件的合法授权，并确认允许网站分发。
+
+1. 将模型、纹理和动作等文件放入 `public/mascot/example/`，在后台填写实际入口，如 `/mascot/example/model.model3.json`。
+2. 将官方 Core 和适配脚本放入 `public/mascot/runtime/`。入口 `l2d-widget.min.js` 需负责加载 Core，并提供 `window.L2D_WIDGET.createWidget` 接口，详见 [加载代码](components/live2d.ts)。单独放入 Core 无法启动组件。
+3. 构建前准备好文件，在后台选择 Live2D 模式并配置备用立绘。`public/mascot/` 已被 Git 忽略，部署时需单独提供。使用 gcloud 从本地提交构建时，`.gcloudignore` 会重新包含该目录。请检查构建上下文，避免意外发布未授权文件。
+
+## 许可
+
+项目代码采用 [MIT](LICENSE)。字体、依赖和插图来源见[第三方声明](THIRD_PARTY_NOTICES.md)。

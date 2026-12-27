@@ -1,0 +1,25 @@
+.gcloudignore
+.git/
+# Optional: supply licensed models and runtime in public/mascot/ before building.
+#!include:.gitignore
+!public/mascot/
+!public/mascot/**
+.env*
+**/.env*
+.secrets/
+**/.secrets/
+gcs-key*.json
+**/gcs-key*.json
+**/node_modules/
+**/.next/
+**/.git/
+*.pem
+*.p12
+*.key
+.gitignore
+*.md
+docs/
+scripts/
+playwright-report/
+test-results/
+coverage/

@@ -1,0 +1,64 @@
+import { hasAccess } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { AdminLogin } from "./admin-login";
+import { friends, getFeatures } from "@/lib/community-repository";
+import Dashboard from "./dashboard";
+import { readSyncConfig } from "@/lib/bangumi-sync";
+import { readSteamSyncConfig } from "@/lib/steam-sync";
+import {
+  shelfMetaReady,
+  shelfPlaytimeReady,
+  shelfRows,
+} from "@/lib/shelf-repository";
+export const metadata = { title: "管理后台", robots: { index: false } };
+export default async function Admin() {
+  if (!(await hasAccess("admin"))) return <AdminLogin />;
+  const [
+    moments,
+    shelf,
+    settings,
+    works,
+    albums,
+    syncConfig,
+    steamConfig,
+    metaReady,
+    playtimeReady,
+    friendData,
+    features,
+  ] = await Promise.all([
+    db.moment.findMany({ orderBy: { publishAt: "desc" } }),
+    shelfRows({ orderBy: { updatedAt: "desc" } }),
+    db.settings.findUniqueOrThrow({ where: { id: 1 } }),
+    db.work.findMany({ orderBy: { createdAt: "desc" } }),
+    db.album.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      include: {
+        photos: {
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+        },
+      },
+    }),
+    readSyncConfig(),
+    readSteamSyncConfig(),
+    shelfMetaReady(),
+    shelfPlaytimeReady(),
+    friends(true),
+    getFeatures(),
+  ]);
+  return (
+    <Dashboard
+      friendData={friendData}
+      features={features}
+      albums={albums}
+      moments={moments}
+      shelf={shelf}
+      syncConfig={syncConfig}
+      steamConfig={steamConfig}
+      metaReady={metaReady}
+      playtimeReady={playtimeReady}
+      settings={settings}
+      works={works}
+      time={Date.now()}
+    />
+  );
+}
