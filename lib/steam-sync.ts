@@ -351,7 +351,17 @@ export async function enrichSteamItem(id: string) {
   if (!(await steamSchemaReady())) {
     throw new SteamError("请先应用批次 2B 阅览迁移。");
   }
-  const row = await db.shelf.findUnique({ where: { id } });
+  const row = await db.shelf.findUnique({
+    where: { id },
+    select: {
+      source: true,
+      externalId: true,
+      title: true,
+      cover: true,
+      year: true,
+      creator: true,
+    },
+  });
   if (!row || row.source !== "steam" || !row.externalId) {
     throw new SteamError("找不到对应的 Steam 阅览条目。");
   }
@@ -367,6 +377,7 @@ export async function enrichSteamItem(id: string) {
     !row.cover || row.cover.includes("steamstatic.com/");
   await db.shelf.update({
     where: { id },
+    select: { id: true },
     data: {
       ...(detail.title ? { title: detail.title } : {}),
       ...(!row.year && detail.year ? { year: detail.year } : {}),

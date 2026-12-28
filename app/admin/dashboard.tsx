@@ -52,6 +52,7 @@ type Props = {
   steamConfig: SteamSyncConfig;
   metaReady: boolean;
   playtimeReady: boolean;
+  orderReady: boolean;
   settings: Settings;
   works: Work[];
   articles: ArticleRow[];
@@ -197,7 +198,15 @@ function MomentFields({ m }: { m?: Moment }) {
     </>
   );
 }
-function ShelfFields({ s, metaReady }: { s?: Shelf; metaReady: boolean }) {
+function ShelfFields({
+  s,
+  metaReady,
+  orderReady,
+}: {
+  s?: Shelf;
+  metaReady: boolean;
+  orderReady: boolean;
+}) {
   const [category, setCategory] = useState<Shelf["category"]>(
     s?.category ?? "ANIME",
   );
@@ -207,6 +216,20 @@ function ShelfFields({ s, metaReady }: { s?: Shelf; metaReady: boolean }) {
   return (
     <>
       <div className="flex flex-wrap gap-4 items-center">
+        {orderReady && (
+          <label>
+            排序值（越小越靠前）
+            <input
+              name="sortOrder"
+              type="number"
+              required
+              step="1"
+              min="-2147483648"
+              max="2147483647"
+              defaultValue={s?.sortOrder ?? 0}
+            />
+          </label>
+        )}
         {s ? <ShelfSource s={s} /> : <span className="shelf-source">手动</span>}
         {synced && (
           <label className="sync-lock">
@@ -491,6 +514,7 @@ function Panel({
   steamConfig,
   metaReady,
   playtimeReady,
+  orderReady,
   settings,
   works,
   time,
@@ -511,9 +535,9 @@ function Panel({
   const [sourceFilter, setSourceFilter] = useState<
     "all" | "manual" | "bangumi" | "steam" | "other"
   >("all");
-  const [sortBy, setSortBy] = useState<"updated" | "playtime" | "rating">(
-    "updated",
-  );
+  const [sortBy, setSortBy] = useState<
+    "manual" | "updated" | "playtime" | "rating"
+  >(orderReady ? "manual" : "updated");
   const [flagBusyId, setFlagBusyId] = useState<string | null>(null);
   useDraftMarker(tab, dirty || syncDirty || steamDirty || importDirty);
   const [edit, setEdit] = useState<Row | null>(null);
@@ -545,6 +569,7 @@ function Panel({
           })
           .slice()
           .sort((a, b) => {
+            if (sortBy === "manual") return 0;
             if (sortBy === "playtime") {
               return (
                 (b.playtimeMinutes ?? -1) - (a.playtimeMinutes ?? -1) ||
@@ -645,8 +670,8 @@ function Panel({
           setError(state.error);
           return;
         }
-        if (form.get("op") === "moveWork") {
-          setMessage("项目顺序已更新。");
+        if (form.get("op") === "moveWork" || form.get("op") === "moveShelf") {
+          setMessage(sections[tab] + "顺序已更新。");
           return;
         }
         if (form.get("op") === "lockShelf") {
@@ -775,6 +800,7 @@ function Panel({
             {tab === "shelf" && (
               <ShelfFields
                 s={(edit as Shelf) || undefined}
+                orderReady={orderReady}
                 metaReady={metaReady}
               />
             )}
@@ -894,6 +920,7 @@ function Panel({
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
                   >
+                    {orderReady && <option value="manual">自定义顺序</option>}
                     <option value="updated">最近更新</option>
                     <option value="playtime">游玩时长从高到低</option>
                     <option value="rating">评分从高到低</option>
@@ -927,11 +954,14 @@ function Panel({
                     row.embedId && (
                       <span className="admin-badge audio">试听</span>
                     )}
-                  {"preview" in row && <small>排序 {row.sortOrder}</small>}
+                  {("preview" in row || ("category" in row && orderReady)) && (
+                    <small>排序 {row.sortOrder}</small>
+                  )}
                   <small>{description(row, time)}</small>
                 </div>
               </div>
-              {tab === "work" &&
+              {(tab === "work" ||
+                (tab === "shelf" && orderReady && sortBy === "manual")) &&
                 (["up", "down"] as const).map((direction) => {
                   const up = direction === "up";
                   const label = up ? "上移" : "下移";
@@ -942,13 +972,21 @@ function Panel({
                       disabled={
                         pending ||
                         open ||
+                        syncBusy ||
+                        !!flagBusyId ||
+                        !!enrichingId ||
                         (up ? index === 0 : index === rows.length - 1)
                       }
                       title={label}
                       aria-label={label}
                       onClick={() => {
                         const form = new FormData();
-                        form.set("op", "moveWork");
+                        form.set(
+                          "op",
+                          tab === "work" ? "moveWork" : "moveShelf",
+                        );
+                        if (tab === "shelf")
+                          form.set("target", rows[index + (up ? -1 : 1)].id);
                         form.set("id", row.id);
                         form.set("direction", direction);
                         submit(form);

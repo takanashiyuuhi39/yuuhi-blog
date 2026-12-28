@@ -136,10 +136,34 @@ export function ShelfCard({
 export function WorkCard({
   w,
   compact = false,
+  featured = false,
 }: {
   w: Work;
   compact?: boolean;
+  featured?: boolean;
 }) {
+  if (featured && !compact) {
+    return (
+      <article className="card lift work work-feature">
+        <div className="work-preview">
+          <img src={w.preview} alt={w.title + " 预览"} />
+        </div>
+        <div className="work-copy">
+          <span className="work-badge">
+            精选 <span lang="en">Featured</span>
+          </span>
+          <h2>
+            <Link href={"/works/" + w.id}>
+              {w.title} <ArrowUpRight size={20} aria-hidden />
+            </Link>
+          </h2>
+          <p>{w.summary}</p>
+          <Tags tags={w.stack} />
+          <WorkLinks w={w} />
+        </div>
+      </article>
+    );
+  }
   return (
     <div className={"card lift work " + (compact ? "compact" : "")}>
       <Link className="media" href={"/works/" + w.id}>

@@ -532,3 +532,19 @@ body:has(.music-player) footer {
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mascot-bubble {
+    animation: mascot-appear 200ms ease-out;
+  }
+  @keyframes mascot-appear {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

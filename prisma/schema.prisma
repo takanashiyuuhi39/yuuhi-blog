@@ -100,6 +100,7 @@ model Shelf {
   syncLocked      Boolean   @default(false)
   isVisible       Boolean   @default(true)
   isFeatured      Boolean   @default(false)
+  sortOrder       Int       @default(0)
   embedProvider   String?
   embedId         String?
   playtimeMinutes Int?
@@ -107,6 +108,7 @@ model Shelf {
   updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
 
   @@unique([source, externalId])
+  @@index([isVisible, isFeatured, sortOrder])
 }
 
 model Post {

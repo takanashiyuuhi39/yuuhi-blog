@@ -607,7 +607,7 @@ html:has(.studio-drawer[open],.studio-confirm[open]) {
 .studio .thumbnails .cover-frame img {
   margin: 0;
 }
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .studio .record:has(.sync-toggle),
   .studio .record:has(.flag-toggle) {
     display: grid;
@@ -622,6 +622,8 @@ html:has(.studio-drawer[open],.studio-confirm[open]) {
   .studio .record .sync-toggle {
     justify-self: start;
   }
+}
+@media (max-width: 480px) {
   .shelf-sync .btn {
     padding-inline: 12px;
   }

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { useState, useRef, useEffect, useActionState } from "react";
 import {
+  Rss,
   Moon,
   Sun,
   Menu,
@@ -27,6 +28,45 @@ const links = [
   ["/blog", "文章"],
   ["/about", "关于"],
 ];
+export function RssCopyLink() {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  return (
+    <>
+      <a
+        href="/rss.xml"
+        className="social-chip"
+        aria-label="复制 RSS 订阅链接"
+        title="复制 RSS 订阅链接"
+        onClick={async (event) => {
+          event.preventDefault();
+          const url = new URL("/rss.xml", window.location.origin).href;
+          try {
+            await navigator.clipboard.writeText(url);
+            window.clearTimeout(timer.current);
+            setCopied(true);
+            timer.current = window.setTimeout(() => setCopied(false), 2000);
+          } catch {
+            setCopied(false);
+            window.prompt("无法自动复制，请手动复制 RSS 订阅链接：", url);
+          }
+        }}
+      >
+        <Rss size={16} aria-hidden />
+      </a>
+      {copied &&
+        createPortal(
+          <span className="rss-toast surface-card" role="status">
+            已复制 RSS 链接
+          </span>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 export function ThemeButton() {
   function theme() {
     const html = document.documentElement;
@@ -253,12 +293,7 @@ export function Login({
 }
 export function Unlock({ friend, admin }: { friend: boolean; admin: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  if (admin)
-    return (
-      <Link className="btn secondary" href="/admin">
-        管理动态
-      </Link>
-    );
+  if (admin) return null;
   if (friend)
     return (
       <form action={logout.bind(null, "friend")}>

@@ -8,6 +8,9 @@ import { z } from "zod";
 import { changeAccess, discard, saveImage, type Access } from "@/lib/storage";
 import { state, legacy, states, type State } from "@/lib/shelf";
 import {
+  createShelf,
+  moveShelf,
+  shelfOrderReady,
   shelfById,
   shelfMetaReady,
   shelfSyncReady,
@@ -51,6 +54,7 @@ const numberField = (min: number, max = 999999) =>
     z.coerce.number().int().min(min).max(max).nullable(),
   );
 const shelfSchema = z.object({
+  sortOrder: z.coerce.number().int().min(-2147483648).max(2147483647).optional(),
   title: required(100),
   category: z.enum(Object.keys(categories) as (keyof typeof categories)[]),
   status: z.enum(Object.keys(states) as State[]).default("watching"),
@@ -124,6 +128,13 @@ export async function manage(form: FormData): Promise<Result> {
             .cover,
         );
         break;
+      case "moveShelf": {
+        const direction = z.enum(["up", "down"]).parse(data.direction);
+        const target = z.string().min(1).parse(data.target);
+        if (!(await moveShelf(id, target, direction)))
+          throw new FormError("当前无法调整阅览顺序，请检查迁移状态并刷新。");
+        break;
+      }
       case "moveWork": {
         const direction = z.enum(["up", "down"]).parse(data.direction);
         const moved = await db.$transaction(
@@ -299,10 +310,11 @@ export async function manage(form: FormData): Promise<Result> {
             parsed.completedAt ??= new Date(dateText(new Date()).slice(0, 10));
           }
         }
-        const [old, hasSync, hasMeta] = await Promise.all([
+        const [old, hasSync, hasMeta, hasOrder] = await Promise.all([
           id ? shelfById(id) : Promise.resolve(null),
           shelfSyncReady(),
           shelfMetaReady(),
+          shelfOrderReady(),
         ]);
         if (id && !old) throw new FormError("找不到该阅览记录。");
         if (parsed.category === "GAME" && !hasSync)
@@ -326,6 +338,7 @@ export async function manage(form: FormData): Promise<Result> {
           : old?.cover || "";
         if (old && old.cover !== cover) removed.push(old.cover);
         const {
+          sortOrder,
           neteaseInput: _neteaseInput,
           isVisible: _isVisible,
           isFeatured: _isFeatured,
@@ -333,6 +346,7 @@ export async function manage(form: FormData): Promise<Result> {
         } = parsed;
         const record = {
           ...baseFields,
+          ...(hasOrder && sortOrder !== undefined ? { sortOrder } : {}),
           progress: legacy[parsed.status],
           cover,
           syncLocked:
@@ -354,7 +368,7 @@ export async function manage(form: FormData): Promise<Result> {
             data: record,
             select: { id: true },
           });
-        else await db.shelf.create({ data: record, select: { id: true } });
+        else await createShelf(record);
         break;
       }
       default:
@@ -374,6 +388,12 @@ export async function manage(form: FormData): Promise<Result> {
     revalidatePath("/admin");
     revalidatePath("/");
     revalidatePath("/works/[id]", "page");
+  } else if (["shelf", "moveShelf", "removeShelf"].includes(String(data.op))) {
+    revalidatePath("/");
+    revalidatePath("/shelf");
+    revalidatePath("/shelf/[id]", "page");
+    revalidatePath("/admin");
+    revalidatePath("/sitemap.xml");
   } else revalidatePath("/", "layout");
   if (!cleaned)
     return {

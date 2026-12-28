@@ -1,10 +1,37 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
+import {
+  greetings,
+  groupLines,
+  isLate,
+  pageLines,
+  pickLine,
+} from "./mascot-lines";
 import { Bed, Cat, Info } from "lucide-react";
 import type { Portrait } from "@/lib/community";
 import type { mount } from "./live2d";
 
 const restKey = "yuuhi.mascot.rest";
+const seen = new Set<string>();
+
+function hasSeen(path: string) {
+  if (seen.has(path)) return true;
+  try {
+    return sessionStorage.getItem("yuuhi.mascot.hint:" + path) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSeen(path: string) {
+  seen.add(path);
+  try {
+    sessionStorage.setItem("yuuhi.mascot.hint:" + path, "1");
+  } catch {
+    // The in-memory set still covers client-side navigation.
+  }
+}
 
 export function Mascot({
   mascotMode,
@@ -14,6 +41,7 @@ export function Mascot({
   live2dModelUrl,
   mascotAttribution,
   quotes,
+  pageQuotes,
 }: Portrait) {
   const [reducedMotion, setReducedMotion] = useState<boolean | null>(null);
   const [hidden, hide] = useState(false);
@@ -23,8 +51,13 @@ export function Mascot({
   const [failed, fail] = useState(false);
   const [broken, setBroken] = useState(false);
   const [ready, setReady] = useState(false);
-  const [clicks, tap] = useState(0);
-  const [speaking, speak] = useState(false);
+  const path = usePathname();
+  const [imageReady, setImageReady] = useState(false);
+  const lastQuote = useRef<string | undefined>(undefined);
+  const taps = useRef<number[]>([]);
+  const [quote, setQuote] = useState<{ text: string; path: string } | null>(
+    null,
+  );
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<ReturnType<typeof mount> | null>(null);
   const live = mascotMode === "live2d";
@@ -111,11 +144,96 @@ export function Mascot({
       }
     };
   }, [active, live2dModelUrl]);
+  const show = active && ready;
+  const available =
+    !hidden && (live ? show : imageReady && !broken && !!mascotUrl);
+  const credit = !!mascotAttribution && (info || hover);
+  const message = credit
+    ? mascotAttribution
+    : quote?.path === path && quote.text;
+
+  const say = useCallback(
+    (pool: string[]) => {
+      const text = pickLine(pool, lastQuote.current);
+      if (!text) return;
+      lastQuote.current = text;
+      setQuote({ text, path });
+    },
+    [path],
+  );
+
   useEffect(() => {
-    if (!speaking) return;
-    const timer = setTimeout(() => speak(false), 4500);
+    setQuote(null);
+    setInfo(false);
+    setHover(false);
+  }, [path]);
+
+  useEffect(() => {
+    if (!quote) return;
+    const timer = setTimeout(() => setQuote(null), 4500);
     return () => clearTimeout(timer);
-  }, [clicks, speaking]);
+  }, [quote]);
+
+  useEffect(() => {
+    const lines = pageLines(path, pageQuotes);
+    if (!available || credit || !lines.length || hasSeen(path)) return;
+    let timer: number | undefined;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (document.hidden || hasSeen(path)) return;
+      timer = window.setTimeout(() => {
+        if (document.hidden || hasSeen(path)) return;
+        markSeen(path);
+        say(isLate() ? groupLines("night", pageQuotes) : lines);
+      }, 1000);
+    }
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [available, credit, path, pageQuotes, say]);
+
+  useEffect(() => {
+    if (!message) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setInfo(false);
+      setHover(false);
+      setQuote(null);
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [message]);
+
+  function greet() {
+    // Manual interaction takes precedence over a pending automatic hint.
+    markSeen(path);
+    setInfo(false);
+    setHover(false);
+    if (show) player.current?.greet();
+    const now = Date.now();
+    const last = taps.current.at(-1);
+    taps.current = [...taps.current.slice(-2), now];
+    if (taps.current.length === 3 && now - taps.current[0] <= 3000) {
+      say(groupLines("rapidTap", pageQuotes));
+    } else if (last === undefined || now - last > 180000) {
+      say(
+        isLate()
+          ? [...groupLines("night", pageQuotes), ...greetings]
+          : greetings,
+      );
+    } else {
+      const lines = [
+        ...pageLines(path, pageQuotes),
+        ...quotes,
+        ...(isLate() ? groupLines("night", pageQuotes) : []),
+      ];
+      say(lines.length ? lines : greetings);
+    }
+  }
+
   useEffect(() => {
     if (!active) return;
     const style = document.body.style;
@@ -127,7 +245,7 @@ export function Mascot({
 
   function rest(value: boolean) {
     hide(value);
-    speak(false);
+    setQuote(null);
     setHover(false);
     setInfo(false);
     if (!value && eligible) start(true);
@@ -162,27 +280,19 @@ export function Mascot({
         <Cat size={18} aria-hidden />
       </button>
     );
-  const show = active && ready;
-  const credit = mascotAttribution && (info || hover);
-  const message = credit
-    ? mascotAttribution
-    : speaking && quotes.length > 0 && quotes[(clicks - 1) % quotes.length];
   return (
     <div
       className="site-mascot"
       data-live={live}
       data-ready={show}
       inert={live && !show}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          setInfo(false);
-          setHover(false);
-          speak(false);
-        }
-      }}
     >
       {message && (
-        <span className="mascot-bubble surface-card" role="status">
+        <span
+          key={message}
+          className="mascot-bubble surface-card"
+          role="status"
+        >
           {message}
         </span>
       )}
@@ -209,7 +319,7 @@ export function Mascot({
             onClick={() => {
               setHover(false);
               setInfo(!info);
-              speak(false);
+              setQuote(null);
             }}
           >
             <Info size={16} aria-hidden />
@@ -220,12 +330,17 @@ export function Mascot({
       <button
         className="mascot-touch"
         aria-label="和看板娘打招呼"
-        onClick={() => {
-          setInfo(false);
-          if (show) player.current?.greet();
-          if (quotes.length) {
-            tap((n) => n + 1);
-            speak(true);
+        onClick={(event) => {
+          greet();
+          if (!live && !reducedMotion) {
+            event.currentTarget.animate?.(
+              [
+                { translate: "0 0" },
+                { translate: "0 -4px" },
+                { translate: "0 0" },
+              ],
+              { duration: 260, easing: "ease-out" },
+            );
           }
         }}
       >
@@ -234,6 +349,7 @@ export function Mascot({
             src={mascotUrl}
             alt=""
             decoding="async"
+            onLoad={() => setImageReady(true)}
             onError={() => setBroken(true)}
           />
         )}

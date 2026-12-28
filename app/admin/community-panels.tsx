@@ -7,10 +7,12 @@ import {
   audioTypes,
   type FriendFields,
   type Interaction,
+  type PageQuotes,
   type Playlist,
   type Snapshot,
 } from "@/lib/community";
-import { useConfirmation, useDraftMarker } from "./shell";
+import { defaults, groupLabels } from "@/components/mascot-lines";
+import { Fold, useConfirmation, useDraftMarker } from "./shell";
 import { AssetUploadButton } from "./settings/controls";
 import "./community-panels.css";
 
@@ -434,7 +436,7 @@ export function InteractionPanel({
           )}
         </div>
         <label>
-          点击语录（每行一句，最多 30 句，每句 60 字）
+          通用点击语录（每行一句，最多 30 句，每句 60 字）
           <textarea
             rows={4}
             value={lines}
@@ -449,6 +451,45 @@ export function InteractionPanel({
             }}
           />
         </label>
+        <Fold title="分页面与互动语录">
+          <p>
+            每行一条，每组最多 20 条，每条最多 60 字。留空即恢复占位文案。
+            普通点击会从当前页面和通用语录中随机抽取。
+          </p>
+          <div className="feature-grid page-quotes">
+            {(Object.keys(groupLabels) as (keyof PageQuotes)[]).map((key) => {
+              const lines = draft.pageQuotes?.[key] ?? [];
+              const invalid =
+                lines.length > 20 || lines.some((line) => line.length > 60);
+              return (
+                <label key={key}>
+                  {groupLabels[key]}
+                  <textarea
+                    rows={4}
+                    name={key}
+                    aria-invalid={invalid}
+                    placeholder={defaults[key].join("\n")}
+                    defaultValue={initial.config.pageQuotes?.[key]?.join("\n")}
+                    onChange={(event) => {
+                      const lines = event.target.value
+                        .split("\n")
+                        .map((s) => s.trim())
+                        .filter(Boolean);
+                      update({
+                        pageQuotes: { ...draft.pageQuotes, [key]: lines },
+                      });
+                    }}
+                  />
+                  {invalid && (
+                    <small role="alert">
+                      请保留至多 20 条，每条不超过 60 字。
+                    </small>
+                  )}
+                </label>
+              );
+            })}
+          </div>
+        </Fold>
         {actions}
       </fieldset>
     </div>

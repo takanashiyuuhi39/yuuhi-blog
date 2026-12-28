@@ -7,6 +7,7 @@ import { transferRemoteCover } from "@/lib/safe-fetch";
 import { parseNeteaseSongInput } from "@/lib/shelf-embed";
 import { legacy, states, type State } from "@/lib/shelf";
 import {
+  createShelf,
   shelfMetaReady,
   shelfSyncReady,
 } from "@/lib/shelf-repository";
@@ -139,42 +140,39 @@ export async function POST(request: Request) {
     }
   }
 
-  const created = await db.shelf.create({
-    data: {
-      title: input.title,
-      cover: finalCover,
-      category: input.category,
-      status: input.status,
-      progress: legacy[input.status],
-      progressCurrent:
-        input.status === "completed" && input.progressTotal
-          ? input.progressTotal
-          : (input.progressCurrent ?? null),
-      progressTotal: input.progressTotal ?? null,
-      progressUnit: input.progressUnit || null,
-      year: input.year ?? null,
-      creator: input.creator || null,
-      meta: input.meta || null,
-      rating: input.rating,
-      review: input.review,
-      ...(hasSync
-        ? {
-            source: input.source,
-            externalId: extId,
-            externalUrl: extUrl,
-            syncedAt: new Date(),
-          }
-        : {}),
-      ...(hasMeta
-        ? {
-            isVisible: input.isVisible,
-            isFeatured: input.isFeatured,
-            embedProvider: embed.embedProvider,
-            embedId: embed.embedId,
-          }
-        : {}),
-    },
-    select: { id: true, title: true, cover: true },
+  const created = await createShelf({
+    title: input.title,
+    cover: finalCover,
+    category: input.category,
+    status: input.status,
+    progress: legacy[input.status],
+    progressCurrent:
+      input.status === "completed" && input.progressTotal
+        ? input.progressTotal
+        : (input.progressCurrent ?? null),
+    progressTotal: input.progressTotal ?? null,
+    progressUnit: input.progressUnit || null,
+    year: input.year ?? null,
+    creator: input.creator || null,
+    meta: input.meta || null,
+    rating: input.rating,
+    review: input.review,
+    ...(hasSync
+      ? {
+          source: input.source,
+          externalId: extId,
+          externalUrl: extUrl,
+          syncedAt: new Date(),
+        }
+      : {}),
+    ...(hasMeta
+      ? {
+          isVisible: input.isVisible,
+          isFeatured: input.isFeatured,
+          embedProvider: embed.embedProvider,
+          embedId: embed.embedId,
+        }
+      : {}),
   });
 
   revalidatePath("/");

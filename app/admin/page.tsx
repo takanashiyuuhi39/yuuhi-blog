@@ -8,6 +8,8 @@ import Dashboard from "./dashboard";
 import { readSyncConfig } from "@/lib/bangumi-sync";
 import { readSteamSyncConfig } from "@/lib/steam-sync";
 import {
+  shelfOrder,
+  shelfOrderReady,
   shelfMetaReady,
   shelfPlaytimeReady,
   shelfRows,
@@ -26,11 +28,12 @@ export default async function Admin() {
     steamConfig,
     metaReady,
     playtimeReady,
+    orderReady,
     friendData,
     features,
   ] = await Promise.all([
     db.moment.findMany({ orderBy: { publishAt: "desc" } }),
-    shelfRows({ orderBy: { updatedAt: "desc" } }),
+    shelfRows({ orderBy: shelfOrder }),
     db.settings.findUniqueOrThrow({ where: { id: 1 } }),
     db.work.findMany({ orderBy: workOrder }),
     db.post.findMany({
@@ -56,6 +59,7 @@ export default async function Admin() {
     readSteamSyncConfig(),
     shelfMetaReady(),
     shelfPlaytimeReady(),
+    shelfOrderReady(),
     friends(true),
     getFeatures(),
   ]);
@@ -70,6 +74,7 @@ export default async function Admin() {
       steamConfig={steamConfig}
       metaReady={metaReady}
       playtimeReady={playtimeReady}
+      orderReady={orderReady}
       settings={settings}
       works={works}
       articles={articles}

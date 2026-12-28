@@ -43,6 +43,31 @@ export function validEnv(value: string) {
       .every((label) => /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label))
   );
 }
+const quoteGroup = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, "语录不能为空。")
+      .max(60, "每条语录最多 60 字。")
+      .regex(/^[^\r\n]+$/, "请将每条语录单独放在一行。"),
+  )
+  .max(20, "每组最多 20 条语录。")
+  .optional();
+
+const pageQuotesSchema = z.strictObject({
+  home: quoteGroup,
+  blog: quoteGroup,
+  shelf: quoteGroup,
+  albums: quoteGroup,
+  works: quoteGroup,
+  moments: quoteGroup,
+  about: quoteGroup,
+  night: quoteGroup,
+  rapidTap: quoteGroup,
+});
+export type PageQuotes = z.infer<typeof pageQuotesSchema>;
+
 export const interactionSchema = z.strictObject({
   commentsEnabled: z.boolean().default(false),
   twikooEnvId: z
@@ -67,6 +92,7 @@ export const interactionSchema = z.strictObject({
   live2dScale: z.number().min(0.7).max(1.3).default(1),
   mascotAttribution: z.string().trim().max(100).default(""),
   mascotUrl: asset.default(""),
+  pageQuotes: pageQuotesSchema.optional(),
   quotes: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
 });
 export type Interaction = z.infer<typeof interactionSchema>;

@@ -1,6 +1,6 @@
 import { workOrder } from "@/lib/work-order";
 import { db } from "@/lib/db";
-import { shelfRows, shelfVisibleCount } from "@/lib/shelf-repository";
+import { shelfOrder, shelfRows, shelfVisibleCount } from "@/lib/shelf-repository";
 import { visible } from "@/lib/auth";
 import { dateText } from "@/lib/labels";
 import { posts, type Post } from "@/lib/posts";
@@ -8,11 +8,11 @@ import { getSiteConfig } from "@/lib/read-config";
 import { avatarPresets, resolveBanners, type ModuleId } from "@/lib/site-config";
 import { HomeBanner } from "@/components/home-banner";
 import { momentText } from "@/lib/moment-text";
-import { Reveal } from "@/components/interactive";
+import { Reveal, RssCopyLink } from "@/components/interactive";
 import { Introduction, plainQuote } from "@/components/introduction";
 import { WorkCard, ShelfCard } from "@/components/cards";
 import Link from "next/link";
-import { ArrowRight, Globe, Rss } from "lucide-react";
+import { ArrowRight, Globe } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -154,41 +154,11 @@ export default async function Home() {
         orderBy: { publishAt: "desc" },
       })
       .catch(() => null),
-    (async () => {
-      const picked = await shelfRows({
-        where: { isVisible: true, isFeatured: true },
-        orderBy: { updatedAt: "desc" },
-        take: 2,
-      });
-      if (picked.length < 2) {
-        const active = await shelfRows({
-          where: {
-            isVisible: true,
-            id: { notIn: picked.map((s) => s.id) },
-            OR: [
-              { status: "watching" },
-              { status: null, progress: "ACTIVE" as const },
-            ],
-          },
-          orderBy: { updatedAt: "desc" },
-          take: 2 - picked.length,
-        });
-        picked.push(...active);
-      }
-      if (picked.length < 2) {
-        picked.push(
-          ...(await shelfRows({
-            where: {
-              isVisible: true,
-              id: { notIn: picked.map((s) => s.id) },
-            },
-            orderBy: { updatedAt: "desc" },
-            take: 2 - picked.length,
-          })),
-        );
-      }
-      return picked;
-    })().catch(() => []),
+    shelfRows({
+      where: { isVisible: true, isFeatured: true },
+      orderBy: shelfOrder,
+      take: 2,
+    }).catch(() => []),
     db.work
       .findMany({ orderBy: workOrder, take: 2 })
       .catch(() => []),
@@ -301,15 +271,7 @@ export default async function Home() {
                     <SocialIcon url={url} />
                   </a>
                 ))}
-                <Link
-                  href="/rss.xml"
-                  aria-label="RSS 订阅"
-                  title="RSS 订阅"
-                  className="social-chip"
-                  prefetch={false}
-                >
-                  <Rss size={16} />
-                </Link>
+                <RssCopyLink />
               </div>
               <div className="profile-stats">
                 <Link href="/blog">
@@ -458,8 +420,8 @@ export default async function Home() {
                       </div>
                     ) : (
                       <p className="compact-empty">
-                        暂无阅览记录，
-                        <Link href="/shelf">去记录第一部作品</Link>。
+                        暂无精选，
+                        <Link href="/shelf">查看全部阅览</Link>。
                       </p>
                     )}
                   </section>
